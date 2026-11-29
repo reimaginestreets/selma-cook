@@ -765,9 +765,12 @@ function openPlan(id) {
     <p class="choose-label">Planned for ${esc(shortDay(plan.day))}</p>
     <h2><button class="link big" data-action="open-dish" data-key="${esc(plan.key)}">${esc(dish.name)}</button></h2>
     <p class="quiet-line">${esc(sinceText(dish))}.</p>
-    <label>Move it to
-      <input type="date" id="plan-move" value="${plan.day}" min="${dayKey()}">
-    </label>
+    <form class="plan-move" id="plan-move-form">
+      <label>Move it to
+        <input type="date" id="plan-move" value="${plan.day}" min="${dayKey()}" required>
+      </label>
+      <button class="btn" type="submit" disabled>Move</button>
+    </form>
     <div class="dialog-actions">
       <button class="btn danger" data-action="plan-remove" data-id="${plan.id}">Take it off this day</button>
       <span class="spacer"></span>
@@ -775,9 +778,14 @@ function openPlan(id) {
       <button class="btn quiet" data-action="close-dialog">Close</button>
     </div>
   </div>`;
-  $('#plan-move').addEventListener('change', (event) => {
-    if (!event.target.value) return;
-    plan.day = event.target.value;
+  // A date field reports a change after every digit typed, so moving waits for the button (or Enter).
+  const moveTo = $('#plan-move');
+  const moveButton = $('#plan-move-form button');
+  moveTo.addEventListener('input', () => { moveButton.disabled = !moveTo.value || moveTo.value === plan.day; });
+  $('#plan-move-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!moveTo.value || moveTo.value === plan.day) return;
+    plan.day = moveTo.value;
     save();
     planDialog.close();
     RENDER[view]();

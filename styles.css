@@ -538,3 +538,6 @@ dialog form > label > input, dialog form label > textarea { display: block; widt
 .plan .quiet-line { margin: 0; }
 .cal-day.future { cursor: pointer; }
 .log-instead { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.plan form.plan-move { padding: 0; display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.plan-move label { flex: 1 1 180px; }
+.plan-move .btn:disabled { opacity: .45; cursor: default; }
