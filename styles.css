@@ -541,3 +541,9 @@ dialog form > label > input, dialog form label > textarea { display: block; widt
 .plan form.plan-move { padding: 0; display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .plan-move label { flex: 1 1 180px; }
 .plan-move .btn:disabled { opacity: .45; cursor: default; }
+
+/* Leftovers: the dish again, lighter, in italics */
+dialog label[hidden], .heart-toggle[hidden] { display: none !important; }
+.dish-chip.leftover, .cal-dish.leftover { font-style: italic; background: var(--surface); box-shadow: inset 0 0 0 1px var(--clay-soft); }
+.dish-chip.leftover:hover, .cal-dish.leftover:hover { background: var(--clay-soft); }
+.left-tag { margin-left: 8px; font: italic 400 13px var(--serif); color: var(--clay-deep); }

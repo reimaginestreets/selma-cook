@@ -31,7 +31,7 @@ const outDialog = $('#out-dialog');
 const outForm = $('#out-form');
 
 function blankState() {
-  // meals: [{ id, dish, day, from, note, at }]
+  // meals: [{ id, dish, day, from, note, at, leftover? }]; leftovers don't count as making a dish again
   // recipes: { dishKey: { name, from, ingredients: [line], method } }
   // keepers: dish keys to make again; lineup: dish keys planned for the days ahead
   // shopping: { got: [item keys ticked off], extras: [{ id, text, got }] }
@@ -93,11 +93,11 @@ const newestFirst = (a, b) => b.day.localeCompare(a.day) || b.at - a.at;
 // the name is the recipe's, or as last typed.
 function dishes() {
   const out = new Map();
-  for (const [key, recipe] of Object.entries(state.recipes)) out.set(key, { key, name: recipe.name, recipe, meals: [] });
+  for (const [key, recipe] of Object.entries(state.recipes)) out.set(key, { key, name: recipe.name, recipe, meals: [], leftovers: [] });
   for (const meal of [...state.meals].sort(newestFirst)) {
     const key = dishKey(meal.dish);
-    if (!out.has(key)) out.set(key, { key, name: meal.dish, recipe: null, meals: [] });
-    out.get(key).meals.push(meal);
+    if (!out.has(key)) out.set(key, { key, name: meal.dish, recipe: null, meals: [], leftovers: [] });
+    out.get(key)[meal.leftover ? 'leftovers' : 'meals'].push(meal);
   }
   return out;
 }
@@ -171,7 +171,7 @@ function eatenOn(day) {
 function chipHTML(entry, cls) {
   return entry.place
     ? `<button class="${cls} out" data-action="open-place" data-key="${esc(dishKey(entry.place))}" title="Ate out">${esc(entry.place)}</button>`
-    : `<button class="${cls}" data-action="open-dish" data-key="${esc(dishKey(entry.dish))}">${esc(entry.dish)}</button>`;
+    : `<button class="${cls}${entry.leftover ? ' leftover' : ''}" data-action="open-dish" data-key="${esc(dishKey(entry.dish))}"${entry.leftover ? ' title="Leftovers"' : ''}>${esc(entry.dish)}</button>`;
 }
 
 // Days since a dish was last made (made today is 0), or null if it hasn't been yet.
@@ -435,7 +435,7 @@ function mealHTML(meal) {
     <span class="day">${esc(shortDay(meal.day))}</span>
     <span class="what">
       <span class="name">${esc(meal.dish)}${isKeeper(key) ? ` <span class="keeper" title="A keeper">${HEART}</span>` : ''}</span>
-      ${meal.from ? `<span class="from">${esc(fromLine(meal.from))}</span>` : ''}
+      ${meal.leftover ? '<span class="from">Leftovers</span>' : meal.from ? `<span class="from">${esc(fromLine(meal.from))}</span>` : ''}
       ${meal.note ? `<span class="note">${esc(meal.note)}</span>` : ''}
     </span>
   </button></li>`;
@@ -576,10 +576,10 @@ function renderDish() {
         : `<p class="quiet-line">None yet. <button class="link" data-action="edit-recipe" data-key="${esc(dish.key)}">Add the ingredients</button> and they'll go on the shopping list whenever this is in the line-up.</p>`}
     </section>
     ${dish.recipe?.method ? `<section><h3>How to make it</h3><p class="method">${esc(dish.recipe.method)}</p></section>` : ''}
-    ${dish.meals.length ? `<section>
+    ${dish.meals.length + dish.leftovers.length ? `<section>
       <h3>Made</h3>
-      <ul class="times">${dish.meals.map((m) => `<li>
-        <p class="when">${esc(longDate(m.day))}<button class="btn danger" data-action="edit-meal" data-id="${m.id}">Edit</button></p>
+      <ul class="times">${[...dish.meals, ...dish.leftovers].sort(newestFirst).map((m) => `<li>
+        <p class="when">${esc(longDate(m.day))}${m.leftover ? ' <span class="left-tag">leftovers</span>' : ''}<button class="btn danger" data-action="edit-meal" data-id="${m.id}">Edit</button></p>
         ${m.note ? `<p class="said">${esc(m.note)}</p>` : ''}
       </li>`).join('')}</ul>
     </section>` : ''}
@@ -645,7 +645,7 @@ dishDialog.addEventListener('click', (event) => {
 
 /* ---------- Telling Selma what you made ---------- */
 
-function openMeal(meal, { dish = '', day = '' } = {}) {
+function openMeal(meal, { dish = '', day = '', leftover = false } = {}) {
   mealForm.reset();
   const isNew = !meal;
   $('#meal-heading').textContent = isNew ? (day && day !== dayKey() ? `What did you make on ${shortDay(day)}?` : 'What did you make?') : 'Change this';
@@ -662,9 +662,30 @@ function openMeal(meal, { dish = '', day = '' } = {}) {
   mealForm.from.value = meal?.from || '';
   mealForm.note.value = meal?.note || '';
   mealForm.keeper.checked = isKeeper(dishKey(mealForm.dish.value));
-  recall();
+  setMealKind(meal?.leftover || leftover ? 'leftover' : 'meal');
   mealDialog.showModal();
   if (dish) mealForm.note.focus();
+}
+
+// Cooked or leftovers, in the same box: leftovers need only the dish, the day and a note,
+// and start from the last thing cooked.
+function setMealKind(kind, fill = true) {
+  const left = kind === 'leftover';
+  mealForm.leftover.value = left ? 'yes' : '';
+  for (const b of mealForm.querySelectorAll('#meal-kind [data-action="set-kind"]')) b.setAttribute('aria-pressed', String(b.dataset.to === kind));
+  $('#meal-from-field').hidden = left;
+  $('#meal-keeper-field').hidden = left;
+  $('#meal-note-label').textContent = left ? 'Anything to remember?' : 'How did it go? Anything for next time?';
+  const day = mealForm.day.value || dayKey();
+  const isNew = !mealForm.id.value;
+  if (isNew) $('#meal-heading').textContent = left
+    ? (day !== dayKey() ? `Leftovers on ${shortDay(day)}?` : 'Leftovers of what?')
+    : (day !== dayKey() ? `What did you make on ${shortDay(day)}?` : 'What did you make?');
+  if (left && fill && isNew && !mealForm.dish.value) {
+    const last = state.meals.filter((m) => !m.leftover && m.day <= day).sort(newestFirst)[0];
+    if (last) mealForm.dish.value = last.dish;
+  }
+  recall();
 }
 
 // Typing a dish made before brings back when that was and what you said last time.
@@ -678,7 +699,7 @@ function recall() {
   const gap = ago > 1 ? `, ${ago} days ${day === dayKey() ? 'ago' : 'before that'}` : '';
   $('#last-time').innerHTML = earlier.length ? `<p class="last-time">
     Last made ${esc(longDate(earlier[0].day))}${gap}.${note ? ` You said: “${esc(note.note)}”` : ''}</p>` : '';
-  if (!editing && dish) {
+  if (!editing && dish && !mealForm.leftover.value) {
     if (!mealForm.from.value) mealForm.from.value = fromOf(dish);
     mealForm.keeper.checked = isKeeper(dish.key);
   }
@@ -695,11 +716,16 @@ mealForm.addEventListener('submit', (event) => {
   const known = dishes().get(dishKey(dish));
   if (known && dish === dish.toLowerCase()) dish = known.name;
   const key = dishKey(dish);
-  const details = { dish, day: form.get('day') || dayKey(), from: form.get('from').trim(), note: form.get('note').trim() };
+  const leftover = !!form.get('leftover');
+  const details = { dish, day: form.get('day') || dayKey(), from: leftover ? '' : form.get('from').trim(), note: form.get('note').trim() };
+  if (leftover) details.leftover = true;
   const id = form.get('id');
   let message = 'Saved.';
   if (id) {
     Object.assign(state.meals.find((m) => m.id === id), details);
+  } else if (leftover) {
+    state.meals.push({ id: newId(), ...details, at: Date.now() });
+    message = 'Kept. Leftovers are the best.';
   } else {
     state.meals.push({ id: newId(), ...details, at: Date.now() });
     message = 'Kept. Sounds good.';
@@ -708,7 +734,7 @@ mealForm.addEventListener('submit', (event) => {
     if (fulfill(key, details.day)) message = 'Kept, and taken off the line-up.';
     else if (wasPlanned) message = 'Kept. Sounds good.';
   }
-  setKeeper(key, form.get('keeper') === 'on');
+  if (!leftover) setKeeper(key, form.get('keeper') === 'on');
   tidy();
   save();
   mealDialog.close();
@@ -968,12 +994,13 @@ document.addEventListener('click', (event) => {
   else if (action === 'went-again') openOut(null, { place: places().get(key).name });
   else if (action === 'edit-out') openOut(state.outings.find((o) => o.id === el.dataset.id));
   else if (action === 'switch-kind') {
-    // Cooked or ate out: the day chosen comes along.
-    const day = (el.dataset.to === 'out' ? mealForm : outForm).day.value;
+    // Cooked, leftovers or ate out: the day chosen comes along.
+    const day = el.closest('form').day.value;
     el.closest('dialog').close();
     if (el.dataset.to === 'out') openOut(null, { day });
-    else openMeal(null, { day });
+    else openMeal(null, { day, leftover: el.dataset.to === 'leftover' });
   }
+  else if (action === 'set-kind') setMealKind(el.dataset.to);
   else if (action === 'close-dialog') el.closest('dialog').close();
   else if (action === 'edit-meal') openMeal(state.meals.find((m) => m.id === el.dataset.id));
   else if (action === 'add-recipe') {

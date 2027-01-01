@@ -19,7 +19,7 @@
   <header class="masthead">
     <a class="home-link" href="../selma/">← All Selma journals</a>
     <div class="brand">
-      <img class="selma" src="selma-cook.svg" width="56" height="56" alt="Selma the Snail, with a slice of sushi roll for a shell">
+      <img class="selma" src="selma-cook.svg" width="56" height="56" alt="Selma the Snail, with a little fridge for a shell">
       <div>
         <h1>Selma</h1>
         <p>a slow kitchen journal</p>
@@ -89,11 +89,13 @@
   <dialog id="meal-dialog">
     <form id="meal-form">
       <h2 id="meal-heading">What did you make?</h2>
-      <div class="kind" id="meal-kind" role="group" aria-label="Cooked or ate out">
-        <button type="button" aria-pressed="true">Cooked</button>
+      <div class="kind" id="meal-kind" role="group" aria-label="Cooked, leftovers or ate out">
+        <button type="button" aria-pressed="true" data-action="set-kind" data-to="meal">Cooked</button>
+        <button type="button" aria-pressed="false" data-action="set-kind" data-to="leftover">Leftovers</button>
         <button type="button" aria-pressed="false" data-action="switch-kind" data-to="out">Ate out</button>
       </div>
       <input type="hidden" name="id">
+      <input type="hidden" name="leftover">
       <label>The dish
         <input name="dish" required autocomplete="off" maxlength="120" list="dishes" placeholder="e.g., Lentil soup, banana bread">
         <datalist id="dishes"></datalist>
@@ -102,14 +104,14 @@
       <label>When?
         <input name="day" type="date" required>
       </label>
-      <label>Where's the recipe from? <span class="optional">optional</span>
+      <label id="meal-from-field">Where's the recipe from? <span class="optional">optional</span>
         <input name="from" autocomplete="off" maxlength="300" list="sources" placeholder="e.g., a cookbook and page, a link, Mom, made it up">
         <datalist id="sources"></datalist>
       </label>
-      <label>How did it go? Anything for next time? <span class="optional">optional</span>
+      <label><span id="meal-note-label">How did it go? Anything for next time?</span> <span class="optional">optional</span>
         <textarea name="note" rows="3"></textarea>
       </label>
-      <label class="heart-toggle"><input type="checkbox" name="keeper"><span class="heart-mark" aria-hidden="true"></span> A keeper: make it again</label>
+      <label class="heart-toggle" id="meal-keeper-field"><input type="checkbox" name="keeper"><span class="heart-mark" aria-hidden="true"></span> A keeper: make it again</label>
       <div class="dialog-actions">
         <button type="button" class="btn danger" data-action="remove-meal" id="remove-meal" hidden>Remove this</button>
         <span class="spacer"></span>
@@ -128,8 +130,9 @@
   <dialog id="out-dialog">
     <form id="out-form">
       <h2 id="out-heading">Where did you eat?</h2>
-      <div class="kind" id="out-kind" role="group" aria-label="Cooked or ate out">
+      <div class="kind" id="out-kind" role="group" aria-label="Cooked, leftovers or ate out">
         <button type="button" aria-pressed="false" data-action="switch-kind" data-to="meal">Cooked</button>
+        <button type="button" aria-pressed="false" data-action="switch-kind" data-to="leftover">Leftovers</button>
         <button type="button" aria-pressed="true">Ate out</button>
       </div>
       <input type="hidden" name="id">
